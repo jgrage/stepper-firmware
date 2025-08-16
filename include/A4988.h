@@ -7,6 +7,7 @@
 #ifndef A4988_H
 #define A4988_H
 
+#include <stdint.h>
 #define DIR PB4
 #define STEP PB3
 #define SLEEP PB2 // active low
@@ -46,7 +47,7 @@ typedef enum run_mode{
 } run_mode_t;
 
 typedef enum motor_direction{
-	CW = 0, 
+	CW = 0,
 	CCW = 1
 } motor_direction_t;
 
@@ -61,6 +62,33 @@ typedef enum microstep{
 extern volatile motor_state_t STATE;
 extern volatile microstep_t MICROSTEPS;
 
+struct limit_switches {
+    volatile uint8_t * pin_reg;
+    uint8_t pos_pin;
+    uint8_t neg_pin;
+    volatile switch_state_t switch_state;
+};
+
+struct motor {
+    volatile uint8_t * port;
+    uint8_t step_pin;
+    uint8_t dir_pin;
+    microstep_t microstep; // maybe move into axis struct
+    volatile motor_state_t motor_state;
+    volatile motor_direction_t direction;
+};
+
+struct axis {
+    volatile run_mode_t run_mode;
+    struct motor *motor;
+    struct limit_switches *limit_switches;
+    volatile int32_t position; // or maybe move into motor struct
+    volatile uint16_t speed_limit;	// speed limit in full steps per s
+    volatile uint16_t acc;        	// acceleration in full steps per second per step (NOT a time derivative!)
+    volatile uint16_t dec;			// deceleration in full steps per second per step (NOT a time derivative!)
+    float softlimit_neg;
+    float softlimit_pos;
+};
 
 /* Internal functions */
 /**
@@ -84,13 +112,13 @@ void halt();
  * Calculate the number of steps for acceleration and deceleration and
  * prepare the movement.
  */
-void calculate_steps(uint32_t steps);
+void calculate_steps(uint32_t steps, struct axis *ax);
 
 
-void set_microstepping(microstep_t stepping);
+/* void set_microstepping(microstep_t stepping); */
 
 
-void update_state();
+void update_state(struct axis *ax);
 
 
 
@@ -100,7 +128,7 @@ void update_state();
  * distance to move is passed in units of full steps. The Motor will
  * execute the movement with the precision of its microstepping mode.
  */
-void move_relative(float distance);
+void move_relative(float distance, struct axis *ax);
 
 /*
 void home_run_pos();
@@ -109,33 +137,33 @@ void home_run_neg();
 */
 
 /**
- * Stop the current motor movement without exceeding the configured 
- * deceleration. 
+ * Stop the current motor movement without exceeding the configured
+ * deceleration.
  */
-void soft_stop();
+void soft_stop(struct axis *ax);
 
-void set_max_speed(uint16_t max_speed);
+void set_max_speed(uint16_t max_speed, struct axis *ax);
 
-void set_acceleration(uint16_t acceleration);
+void set_acceleration(uint16_t acceleration, struct axis *ax);
 
-void set_deceleration(uint16_t deceleration);
+void set_deceleration(uint16_t deceleration, struct axis *ax);
 
-void set_position(float cnt);
+void set_position(float cnt, struct axis *ax);
 
-uint16_t get_speed_limit();
+uint16_t get_speed_limit(struct axis *ax);
 
-uint16_t get_acceleration();
+uint16_t get_acceleration(struct axis *ax);
 
-uint16_t get_deceleration();
+uint16_t get_deceleration(struct axis *ax);
 
 /**
  * Returns a float of the current motor position.
  */
-float get_position();
+float get_position(struct axis *ax);
 
-motor_state_t get_motor_state();
+motor_state_t get_motor_state(struct axis *ax);
 
-switch_state_t get_switch_state();
+switch_state_t get_switch_state(struct axis *ax);
 
 #ifdef __cplusplus
 	}
